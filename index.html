@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>比字句大富翁 · 答对前进 | 不重复题库 + 手动关闭弹窗</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1f5e3c 0%, #0e3e2a 100%);
+            font-family: 'Segoe UI', '华文楷书', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            position: relative;
+        }
+
+        .game-container {
+            max-width: 1000px;
+            width: 100%;
+            background: #fef3da;
+            border-radius: 64px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.4);
+            padding: 20px 25px 30px;
+            transition: filter 0.3s;
+        }
+
+        /* 胜利弹窗覆盖层 */
+        .winner-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(6px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+        .winner-overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .winner-card {
+            background: linear-gradient(135deg, #ffd966, #ffb347);
+            border-radius: 80px;
+            padding: 40px 60px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5), 0 0 0 8px #fff3cf;
+            transform: scale(0.8);
+            transition: transform 0.4s cubic-bezier(0.34, 1.2, 0.64, 1);
+        }
+        .winner-overlay.active .winner-card {
+            transform: scale(1);
+        }
+        .winner-card h1 {
+            font-size: 3rem;
+            margin: 0 0 10px;
+            color: #4a1f00;
+            text-shadow: 2px 2px 0 #ffc285;
+        }
+        .winner-card .winner-name {
+            font-size: 2.8rem;
+            font-weight: bold;
+            background: white;
+            display: inline-block;
+            padding: 10px 30px;
+            border-radius: 60px;
+            margin: 15px 0;
+            color: #c23b22;
+            box-shadow: inset 0 -2px 0 #ddd, 0 6px 12px rgba(0,0,0,0.2);
+        }
+        .winner-card button {
+            background: #5e2a0c;
+            border: none;
+            font-size: 1.4rem;
+            padding: 12px 32px;
+            border-radius: 50px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+            font-family: inherit;
+        }
+
+        .game-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            background: #fff1cf;
+            border-radius: 60px;
+            padding: 8px 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 0 #c29a6b;
+        }
+
+        .turn-indicator {
+            background: #f3bc6e;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #3e2a1f;
+        }
+
+        .turn-indicator span {
+            background: white;
+            padding: 0 12px;
+            border-radius: 30px;
+            margin-left: 8px;
+            color: #c23b22;
+        }
+
+        .dice-panel {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: #e7cf9c;
+            padding: 5px 20px;
+            border-radius: 50px;
+        }
+
+        .dice {
+            width: 70px;
+            height: 70px;
+            background: white;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: bold;
+            box-shadow: inset 0 -2px 0 #aaa, 0 8px 12px rgba(0,0,0,0.2);
+        }
+
+        .roll-btn {
+            background: #f5a623;
+            border: none;
+            font-size: 1.3rem;
+            font-weight: bold;
+            padding: 10px 24px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.05s linear;
+            box-shadow: 0 6px 0 #b4621a;
+            font-family: inherit;
+        }
+
+        .roll-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #b4621a; }
+        .roll-btn:disabled { opacity: 0.5; transform: none; cursor: not-allowed; }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .student-card {
+            background: #fff6e0;
+            border-radius: 50px;
+            padding: 8px 20px;
+            min-width: 140px;
+            text-align: center;
+            font-weight: bold;
+            box-shadow: 0 5px 0 #bf8f56;
+            transition: all 0.1s;
+            border-left: 8px solid;
+            flex: 1;
+        }
+
+        .student-card.active-turn {
+            background: #ffe6a3;
+            transform: scale(1.02);
+            box-shadow: 0 0 0 3px gold, 0 5px 0 #bf8f56;
+        }
+
+        .student-name { font-size: 1.2rem; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .student-score { font-size: 1.8rem; font-weight: bold; color: #d45a2b; }
+
+        /* 7x7 外圈棋盘 */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            background: #d9b48b;
+            border-radius: 32px;
+            padding: 10px;
+            gap: 6px;
+            border: 4px solid #e7bc7e;
+            margin-bottom: 20px;
+            box-shadow: inset 0 0 0 2px #fff0cc, 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        .cell {
+            aspect-ratio: 1 / 1;
+            background: #fdf6e3;
+            border-radius: 18px;
+            box-shadow: 0 4px 0 #bc9560;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 2px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            transition: 0.05s linear;
+        }
+
+        .cell.inner {
+            background: #ccb280;
+            box-shadow: inset 0 0 0 1px #aa8b54;
+            opacity: 0.6;
+            filter: grayscale(0.2);
+            justify-content: center;
+        }
+        .inner .inner-text {
+            font-size: 1.2rem;
+            color: #7a5c38;
+        }
+
+        /* 外圈样式 */
+        .cell.start { background: #b8e0b2; border: 2px solid #2b6e3c; }
+        .cell.end { background: #ffd966; border: 3px solid #f39c12; box-shadow: 0 0 0 2px gold; }
+        .cell.challenge { background: #f9e0a8; border-left: 6px solid #d68b2c; }
+
+        .coord {
+            font-size: 0.6rem;
+            background: #c9aa76;
+            color: white;
+            border-radius: 20px;
+            padding: 0 6px;
+        }
+
+        .challenge-label {
+            font-size: 0.9rem;
+            font-weight: bold;
+            background: #d68b2c;
+            color: white;
+            border-radius: 30px;
+            padding: 2px 8px;
+            margin-top: 2px;
+            min-width: 32px;
+            text-align: center;
+        }
+
+        .players-on-cell {
+            display: flex;
+            gap: 3px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+
+        .player-marker {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 0 2px black;
+            box-shadow: 0 1px 2px black;
+        }
+
+        .info-message {
+            background: #4d2f14;
+            color: #ffefbf;
+            padding: 8px 18px;
+            border-radius: 40px;
+            text-align: center;
+            font-size: 0.9rem;
+        }
+
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.75);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: #fff8ed;
+            max-width: 550px;
+            width: 90%;
+            border-radius: 48px;
+            padding: 25px;
+            text-align: center;
+            border: 3px solid #ffc857;
+            position: relative;
+        }
+        .modal-close-x {
+            position: absolute;
+            top: 12px;
+            right: 20px;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #a7692a;
+            background: none;
+            border: none;
+            outline: none;
+            font-family: monospace;
+        }
+        .modal-close-x:hover { color: #c0392b; }
+        .question-text {
+            font-size: 1.3rem;
+            background: #fae6c3;
+            padding: 20px;
+            border-radius: 40px;
+            margin: 15px 0;
+        }
+        .options-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .opt-btn {
+            background: #f7bc45;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 1rem;
+            transition: 0.05s linear;
+        }
+        .opt-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .feedback-message {
+            font-size: 1.1rem;
+            margin: 10px 0;
+            padding: 8px;
+            border-radius: 30px;
+            background: #efdbc1;
+        }
+        .continue-btn {
+            background: #2c6e2c;
+            color: white;
+            border: none;
+            padding: 8px 24px;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: bold;
+            margin-top: 12px;
+            cursor: pointer;
+        }
+        @keyframes winPulse {
+            0% { box-shadow: 0 0 0 0 gold; background: #ffecb3; transform: scale(1);}
+            100% { box-shadow: 0 0 0 12px rgba(255,215,0,0); transform: scale(1.02);}
+        }
+        @media (max-width: 700px) {
+            .board { gap: 4px; padding: 6px; }
+            .player-marker { width: 20px; height: 20px; font-size: 10px; }
+            .student-card { min-width: 100px; padding: 4px 8px; }
+            .challenge-label { font-size: 0.7rem; padding: 1px 4px; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="game-header">
+        <div class="turn-indicator">🎲 当前回合 · <span id="currentPlayerName">潘欣怡</span></div>
+        <div class="dice-panel">
+            <div class="dice" id="diceValue">⚀</div>
+            <button class="roll-btn" id="rollBtn">🎲 掷骰子</button>
+        </div>
+    </div>
+
+    <div class="score-board" id="scoreBoard"></div>
+
+    <div class="board" id="boardGrid"></div>
+    <div class="info-message" id="gameMsg">✨ 掷骰子 → 答题 → 答对前进！先到终点者为冠军 ✨</div>
+</div>
+
+<!-- 胜利弹窗 -->
+<div id="winnerOverlay" class="winner-overlay">
+    <div class="winner-card">
+        <h1>🏆 冠军诞生 🏆</h1>
+        <div class="winner-name" id="winnerName">潘欣怡</div>
+        <button id="closeWinnerBtn">🎉 新的一局 🎉</button>
+    </div>
+</div>
+
+<!-- 题目模态框 (带关闭按钮) -->
+<div id="questionModal" class="modal">
+    <div class="modal-content">
+        <button class="modal-close-x" id="modalCloseXBtn">✕</button>
+        <h3>📖 比字句挑战</h3>
+        <div class="question-text" id="questionText"></div>
+        <div class="options-area" id="optionsContainer"></div>
+        <div id="feedbackArea" class="feedback-message" style="display: none;"></div>
+        <button id="continueAfterAnswer" class="continue-btn" style="display: none;">▶ 继续游戏</button>
+    </div>
+</div>
+
+<script>
+    // ----------------------------- 音效模块 (更欢快) -------------------------
+    let audioCtx = null;
+    let audioEnabled = false;
+
+    function initAudio() {
+        if (audioCtx) return;
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    function playCorrectSound() {
+        if (!audioEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const freqList = [659.25, 783.99, 987.77, 1318.52];
+        freqList.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = f;
+            osc.type = 'sine';
+            const startTime = now + idx * 0.07;
+            gain.gain.setValueAtTime(0.2, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.25);
+            osc.start(startTime);
+            osc.stop(startTime + 0.25);
+        });
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.frequency.value = 2093.0;
+        osc2.type = 'triangle';
+        gain2.gain.setValueAtTime(0.15, now + 0.2);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+        osc2.start(now + 0.2);
+        osc2.stop(now + 0.4);
+    }
+
+    function playWrongSound() {
+        if (!audioEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.25);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+        osc.start(now);
+        osc.stop(now + 0.4);
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.frequency.value = 150;
+        osc2.type = 'triangle';
+        gain2.gain.setValueAtTime(0.15, now + 0.1);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+        osc2.start(now + 0.1);
+        osc2.stop(now + 0.35);
+    }
+
+    function playRollSound() {
+        if (!audioEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = 880;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+    }
+
+    function playMoveSound() {
+        if (!audioEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.frequency.value = 740;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+        osc.start(now);
+        osc.stop(now + 0.07);
+    }
+
+    function playWinSound() {
+        if (!audioEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const melody = [523.25, 659.25, 783.99, 1046.50, 1318.52];
+        melody.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.frequency.value = f;
+            osc.type = 'sine';
+            gain.gain.setValueAtTime(0.3, now + idx * 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.1 + 0.4);
+            osc.start(now + idx * 0.1);
+            osc.stop(now + idx * 0.1 + 0.4);
+        });
+        const gainEnv = audioCtx.createGain();
+        gainEnv.gain.setValueAtTime(0.4, now);
+        gainEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+        const oscBass = audioCtx.createOscillator();
+        oscBass.connect(gainEnv);
+        gainEnv.connect(audioCtx.destination);
+        oscBass.frequency.value = 261.63;
+        oscBass.type = 'triangle';
+        oscBass.start(now);
+        oscBass.stop(now + 0.6);
+    }
+
+    function enableAudioOnClick() {
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().then(() => { audioEnabled = true; });
+        } else if (!audioCtx) {
+            initAudio();
+            if (audioCtx) audioCtx.resume().then(() => { audioEnabled = true; });
+        } else {
+            audioEnabled = true;
+        }
+    }
+    document.body.addEventListener('click', enableAudioOnClick, { once: true });
+
+    // ----------------------------- 比字句题库 (用户提供) -----------------------------
+    const originalQuestionBank = [
+        { text: "今天____昨天冷。", options: ["比", "很", "非常"], correct: "比" },
+        { text: "他____我高，我们差不多。", options: ["不比", "比", "最"], correct: "不比" },
+        { text: "我____你忙，你比我忙。", options: ["没有", "比", "特别"], correct: "没有" },
+        { text: "她的裙子比我的________。", options: ["漂亮多了", "很漂亮", "非常漂亮"], correct: "漂亮多了" },
+        { text: "妹妹____姐姐高，姐姐更高。", options: ["没有", "比", "不比"], correct: "没有" },
+        { text: "我觉得数学____语文难。", options: ["比", "很", "真"], correct: "比" },
+        { text: "这件衣服比那件________。", options: ["好看一点儿", "很好看", "最好看"], correct: "好看一点儿" },
+        { text: "南方____北方干燥。", options: ["没有", "比", "不比"], correct: "没有" },
+              { text: "现在的手机比以前________。", options: ["便宜多了", "很便宜", "特别便宜"], correct: "便宜多了" },
+        { text: "骑自行车____开车快。", options: ["没有", "比", "不比"], correct: "没有" },
+        { text: "这个电影____那个电影有意思。", options: ["比", "很", "真"], correct: "比" },
+        { text: "我的房间比你的________。", options: ["大一点儿", "很大", "最大"], correct: "大一点儿" },
+        { text: "狗____猫聪明，很多人都这么说。", options: ["比", "不比", "没有"], correct: "比" },
+        { text: "今天____昨天热，今天很凉快。", options: ["没有", "比", "不比"], correct: "没有" },
+        { text: "他的中文比我的________。", options: ["好得多", "很好", "非常好"], correct: "好得多" },
+        { text: "苹果____梨甜，梨更甜。", options: ["没有", "比", "不比"], correct: "没有" },
+        { text: "这把椅子比那把________。", options: ["舒服", "很舒服", "最舒服"], correct: "舒服一点儿" },
+        { text: "冬天____夏天冷。", options: ["比", "没有", "不比"], correct: "比" },
+          ];
+
+    // 未出题列表 (每个游戏对局独立)
+    let remainingQuestions = [];
+
+    function initRemainingQuestions() {
+        remainingQuestions = [...originalQuestionBank];
+        // 随机打乱顺序，让每次抽取更自然
+        for (let i = remainingQuestions.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [remainingQuestions[i], remainingQuestions[j]] = [remainingQuestions[j], remainingQuestions[i]];
+        }
+    }
+
+    // 获取不重复的题目 (从剩余池中取出一个，如果池子为空则重置池子并提示，但按需求不重复直到重置游戏)
+    function getUniqueQuestion() {
+        if (remainingQuestions.length === 0) {
+            // 理论上 21 道题，一局答对最多20步，一般用不完，但为安全，重置池子（相当于新的一轮）
+            initRemainingQuestions();
+            // 可选提示
+            gameMsgDiv.innerHTML = "📚 题库刷新，新的一轮题目！";
+        }
+        return remainingQuestions.shift();
+    }
+
+    // 重置游戏时也重置题库
+    function resetQuestionPool() {
+        initRemainingQuestions();
+    }
+
+    // ----------------------------- 棋盘路径: 7x7 外圈24格 ---------------------------------
+    const SIZE = 7;
+    const outerRing = [];
+    for (let c = 0; c < SIZE; c++) outerRing.push([0, c]);
+    for (let r = 1; r < SIZE; r++) outerRing.push([r, SIZE-1]);
+    for (let c = SIZE-2; c >= 0; c--) outerRing.push([SIZE-1, c]);
+    for (let r = SIZE-2; r >= 1; r--) outerRing.push([r, 0]);
+    const PATH_LEN = outerRing.length;  // 24
+    const START_IDX = 0;
+    const END_IDX = PATH_LEN - 1;
+
+    // 三位学生
+    const players = [
+        { id: 0, name: '潘欣怡', short: '欣', score: 0, positionIdx: 0, color: '#E85D75', avatar: '🌸' },
+        { id: 1, name: '韩续',   short: '续', score: 0, positionIdx: 0, color: '#3A86FF', avatar: '⚡' },
+        { id: 2, name: '戴亮',   short: '亮', score: 0, positionIdx: 0, color: '#76B041', avatar: '🌟' }
+    ];
+
+    let currentPlayerIdx = 0;
+    let gameActive = true;
+    let waitingForAnswer = false;
+    let isMoving = false;
+    let winner = null;
+
+    // 当前题目等待继续的 resolve 函数
+    let pendingAnswerResolver = null;
+    let lastAnswerResult = null; // 存储是否正确用于后续移动
+    let currentQuestionObj = null;
+
+    // DOM 元素
+    const boardGrid = document.getElementById('boardGrid');
+    const scoreBoardDiv = document.getElementById('scoreBoard');
+    const rollBtn = document.getElementById('rollBtn');
+    const diceValueDiv = document.getElementById('diceValue');
+    const currentPlayerNameSpan = document.getElementById('currentPlayerName');
+    const gameMsgDiv = document.getElementById('gameMsg');
+    const modal = document.getElementById('questionModal');
+    const questionTextP = document.getElementById('questionText');
+    const optionsContainer = document.getElementById('optionsContainer');
+    const feedbackArea = document.getElementById('feedbackArea');
+    const continueBtn = document.getElementById('continueAfterAnswer');
+    const modalCloseX = document.getElementById('modalCloseXBtn');
+    const winnerOverlay = document.getElementById('winnerOverlay');
+    const winnerNameSpan = document.getElementById('winnerName');
+    const closeWinnerBtn = document.getElementById('closeWinnerBtn');
+
+    // 渲染棋盘
+    function renderUI() {
+        scoreBoardDiv.innerHTML = '';
+        players.forEach((p, idx) => {
+            const card = document.createElement('div');
+            card.className = `student-card ${currentPlayerIdx === idx && gameActive && !waitingForAnswer && !isMoving ? 'active-turn' : ''}`;
+            card.style.borderLeftColor = p.color;
+            card.innerHTML = `
+                <div class="student-name">${p.avatar} ${p.name}</div>
+                <div class="student-score">🏆 ${p.score}</div>
+            `;
+            scoreBoardDiv.appendChild(card);
+        });
+
+        boardGrid.innerHTML = '';
+        for (let r = 0; r < SIZE; r++) {
+            for (let c = 0; c < SIZE; c++) {
+                const pathIndex = outerRing.findIndex(([rr, cc]) => rr === r && cc === c);
+                const isOuter = pathIndex !== -1;
+                const cellDiv = document.createElement('div');
+                cellDiv.className = 'cell';
+                if (!isOuter) {
+                    cellDiv.classList.add('inner');
+                    cellDiv.innerHTML = `<div class="inner-text">🌸</div>`;
+                    boardGrid.appendChild(cellDiv);
+                    continue;
+                }
+                if (pathIndex === START_IDX) cellDiv.classList.add('start');
+                else if (pathIndex === END_IDX) cellDiv.classList.add('end');
+                else cellDiv.classList.add('challenge');
+                
+                const coordSpan = document.createElement('div');
+                coordSpan.className = 'coord';
+                coordSpan.innerText = `${r+1},${c+1}`;
+                cellDiv.appendChild(coordSpan);
+                
+                const label = document.createElement('div');
+                label.className = 'challenge-label';
+                if (pathIndex === START_IDX) {
+                    label.innerText = '🚩';
+                    label.style.background = '#3e721d';
+                } else if (pathIndex === END_IDX) {
+                    label.innerText = '🏆';
+                    label.style.background = '#c97e3a';
+                } else {
+                    label.innerText = `${pathIndex}`;
+                }
+                cellDiv.appendChild(label);
+
+                const playersHere = players.filter(p => p.positionIdx === pathIndex);
+                const playersDiv = document.createElement('div');
+                playersDiv.className = 'players-on-cell';
+                playersHere.forEach(p => {
+                    const marker = document.createElement('div');
+                    marker.className = 'player-marker';
+                    marker.style.backgroundColor = p.color;
+                    marker.innerText = p.short;
+                    marker.title = p.name;
+                    playersDiv.appendChild(marker);
+                });
+                cellDiv.appendChild(playersDiv);
+                boardGrid.appendChild(cellDiv);
+            }
+        }
+    }
+
+    async function animateMove(player, startIdx, endIdx) {
+        if (startIdx === endIdx) return;
+        const step = startIdx < endIdx ? 1 : -1;
+        let current = startIdx;
+        const path = [];
+        for (let p = startIdx + step; step === 1 ? p <= endIdx : p >= endIdx; p += step) path.push(p);
+        for (const nextIdx of path) {
+            if (!gameActive) break;
+            player.positionIdx = nextIdx;
+            renderUI();
+            playMoveSound();
+            await new Promise(r => setTimeout(r, 95));
+        }
+        player.positionIdx = endIdx;
+        renderUI();
+    }
+
+    // 展示题目 (不重复，并且需要手动关闭)
+    function showQuestionAndWait() {
+        return new Promise((resolve) => {
+            // 重置模态框界面
+            currentQuestionObj = getUniqueQuestion();
+            questionTextP.innerText = currentQuestionObj.text;
+            optionsContainer.innerHTML = '';
+            feedbackArea.style.display = 'none';
+            feedbackArea.innerHTML = '';
+            continueBtn.style.display = 'none';
+            // 启用选项按钮
+            currentQuestionObj.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'opt-btn';
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    if (pendingAnswerResolver) return; // 已经作答
+                    const isCorrect = (opt === currentQuestionObj.correct);
+                    lastAnswerResult = isCorrect;
+                    // 播放音效
+                    if (isCorrect) playCorrectSound();
+                    else playWrongSound();
+                    // 显示反馈
+                    feedbackArea.style.display = 'block';
+                    if (isCorrect) {
+                        feedbackArea.innerHTML = `✅ 回答正确！ +1分！ 点击“继续游戏”前进。`;
+                    } else {
+                        feedbackArea.innerHTML = `❌ 回答错误！ 正确答案是 “${currentQuestionObj.correct}”。 无法前进。 点击“继续游戏”继续。`;
+                    }
+                    // 禁用所有选项按钮
+                    document.querySelectorAll('.opt-btn').forEach(b => b.disabled = true);
+                    // 显示继续按钮
+                    continueBtn.style.display = 'inline-block';
+                    // 存储 resolve 函数，等待点击继续
+                    pendingAnswerResolver = () => {
+                        resolve(isCorrect);
+                        pendingAnswerResolver = null;
+                        // 关闭模态框前重置内部状态
+                        modal.style.display = 'none';
+                        // 清理
+                        feedbackArea.style.display = 'none';
+                        continueBtn.style.display = 'none';
+                        document.querySelectorAll('.opt-btn').forEach(b => b.disabled = false);
+                    };
+                };
+                optionsContainer.appendChild(btn);
+            });
+            modal.style.display = 'flex';
+        });
+    }
+
+    // 继续按钮事件
+    continueBtn.onclick = () => {
+        if (pendingAnswerResolver) {
+            pendingAnswerResolver();
+        }
+    };
+    // 关闭X按钮（用户未选答案时不能关闭，选了之后才能关闭？但选择后已经有继续按钮，不允许点X跳过流程，强制继续）
+    modalCloseX.onclick = () => {
+        if (!pendingAnswerResolver) {
+            // 未选择答案时不可关闭
+            gameMsgDiv.innerText = "请先选择一个答案！";
+            return;
+        }
+        // 如果已经选过答案，点X等同于继续（防止卡死）
+        if (pendingAnswerResolver) {
+            pendingAnswerResolver();
+        }
+    };
+
+    function showWinnerCelebration(player) {
+        winnerNameSpan.innerText = player.name;
+        winnerOverlay.classList.add('active');
+        playWinSound();
+        document.querySelector('.game-container').style.filter = 'blur(2px)';
+    }
+
+    function hideWinnerCelebration() {
+        winnerOverlay.classList.remove('active');
+        document.querySelector('.game-container').style.filter = 'none';
+    }
+
+    function declareWinner(player) {
+        gameActive = false;
+        waitingForAnswer = false;
+        isMoving = false;
+        rollBtn.disabled = true;
+        winner = player;
+        gameMsgDiv.innerHTML = `🏆🏆🏆 恭喜 ${player.name} 率先抵达终点！🏆🏆🏆`;
+        renderUI();
+        showWinnerCelebration(player);
+    }
+
+    function nextPlayer() {
+        if (!gameActive) return;
+        let nextIdx = (currentPlayerIdx + 1) % players.length;
+        currentPlayerIdx = nextIdx;
+        updateTurnDisplay();
+        if (!waitingForAnswer && !isMoving && gameActive) rollBtn.disabled = false;
+        else rollBtn.disabled = true;
+        gameMsgDiv.innerHTML = `🎲 轮到 ${players[currentPlayerIdx].name} 掷骰子啦！`;
+    }
+
+    function updateTurnDisplay() {
+        if (!gameActive) {
+            currentPlayerNameSpan.innerText = winner ? winner.name : "游戏结束";
+            return;
+        }
+        currentPlayerNameSpan.innerText = players[currentPlayerIdx].name;
+        renderUI();
+    }
+
+    async function rollAndAnswer() {
+        if (!gameActive || waitingForAnswer || isMoving) {
+            if (!gameActive) gameMsgDiv.innerText = "游戏已结束，点击中央弹窗【新的一局】继续挑战！";
+            else if (waitingForAnswer) gameMsgDiv.innerText = "请先完成当前题目～";
+            return;
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            await audioCtx.resume();
+            audioEnabled = true;
+        }
+        const currentPlayer = players[currentPlayerIdx];
+        const dice = Math.floor(Math.random() * 6) + 1;
+        const diceMap = {1:'⚀',2:'⚁',3:'⚂',4:'⚃',5:'⚄',6:'⚅'};
+        diceValueDiv.innerText = diceMap[dice];
+        playRollSound();
+        
+        let targetIdx = currentPlayer.positionIdx + dice;
+        if (targetIdx >= END_IDX) targetIdx = END_IDX;
+        
+        if (targetIdx === currentPlayer.positionIdx) {
+            gameMsgDiv.innerHTML = `${currentPlayer.name} 掷出 ${dice} 点，但已在终点无法前进，换下一人。`;
+            await new Promise(r => setTimeout(r, 400));
+            nextPlayer();
+            return;
+        }
+        
+        gameMsgDiv.innerHTML = `${currentPlayer.name} 掷出 ${dice} 点，请回答问题！`;
+        waitingForAnswer = true;
+        rollBtn.disabled = true;
+        renderUI();
+        
+        const isCorrect = await showQuestionAndWait();
+        
+        if (!gameActive) return;
+        waitingForAnswer = false;
+        
+        if (isCorrect) {
+            currentPlayer.score += 1;
+            gameMsgDiv.innerHTML = `✅ 回答正确！ ${currentPlayer.name} +1分，向前移动 ${dice} 步！`;
+            renderUI();
+            isMoving = true;
+            await animateMove(currentPlayer, currentPlayer.positionIdx, targetIdx);
+            isMoving = false;
+            if (currentPlayer.positionIdx === END_IDX) {
+                declareWinner(currentPlayer);
+                return;
+            }
+            gameMsgDiv.innerHTML = `${currentPlayer.name} 到达了格子 ${currentPlayer.positionIdx}，积分 ${currentPlayer.score} 分。`;
+        } else {
+            gameMsgDiv.innerHTML = `❌ 回答错误！ ${currentPlayer.name} 无法前进，留在原地。`;
+            renderUI();
+        }
+        nextPlayer();
+    }
+    
+    function resetGame() {
+        players.forEach(p => {
+            p.positionIdx = 0;
+            p.score = 0;
+        });
+        currentPlayerIdx = 0;
+        gameActive = true;
+        waitingForAnswer = false;
+        isMoving = false;
+        winner = null;
+        rollBtn.disabled = false;
+        gameMsgDiv.innerHTML = "✨ 新的一局！掷骰子 → 答对才能前进！先到终点者获胜 ✨";
+        diceValueDiv.innerText = '⚀';
+        if (modal.style.display === 'flex') modal.style.display = 'none';
+        hideWinnerCelebration();
+        // 重置题库
+        resetQuestionPool();
+        renderUI();
+        updateTurnDisplay();
+        if (audioCtx && audioCtx.state === 'running') audioEnabled = true;
+    }
+    
+    rollBtn.onclick = rollAndAnswer;
+    closeWinnerBtn.onclick = () => { resetGame(); };
+    
+    initAudio();
+    resetQuestionPool();
+    resetGame();
+</script>
+</body>
+</html>
